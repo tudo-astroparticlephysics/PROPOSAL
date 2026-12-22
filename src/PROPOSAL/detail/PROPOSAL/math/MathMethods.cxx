@@ -239,20 +239,30 @@ double NewtonRaphson(std::function<double(double)> func,
 
 std::pair<double, double> Bisection(std::function<double(double)> f, double x1,
                                     double x2, double xacc, double MAX_ITER) {
-    if (f(x1) * f(x2) > 0.)
+    return Bisection(f, x1, x2, f(x1), f(x2), xacc, MAX_ITER);
+}
+
+std::pair<double, double> Bisection(std::function<double(double)> const& f,
+                                    double x1, double x2, double f_x1,
+                                    double f_x2, double xacc, double MAX_ITER) {
+    if (f_x1 * f_x2 > 0.)
         throw MathException("Root must be bracketed in Bisection method!");
 
     if (x1 > x2) {
         std::swap(x1, x2);
+        std::swap(f_x1, f_x2);
     }
 
     double center;
 
+    // f is deterministic: f(x1) is kept instead of evaluated again
     for (int i = 0; i<=MAX_ITER; i++) {
         center = (x1 + x2) / 2;
-        if (sgn(f(center)) == sgn(f(x1)))
+        double f_center = f(center);
+        if (sgn(f_center) == sgn(f_x1)) {
             x1 = center;
-        else
+            f_x1 = f_center;
+        } else
             x2 = center;
         if (std::abs(x2 - x1) < xacc)
             return std::make_pair(x1, x2);

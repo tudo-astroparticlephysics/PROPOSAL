@@ -20,19 +20,6 @@ double Moliere::GetPrefactor(double ei, double grammage) {
     double beta_p_Sq = momentum_Sq / ei;
     beta_p_Sq *= beta_p_Sq;
 
-    double chi_0 = 0.;
-
-    std::vector<double> chi_A_Sq; // screening angle^2 in rad^2
-    chi_A_Sq.resize(numComp_);
-
-    for (int i = 0; i < numComp_; i++) {
-        // Calculate Chi_0 * p
-        chi_0 = ME * ALPHA * std::pow(Zi_[i] * 128. / (9. * PI * PI), 1. / 3.);
-        // Calculate Chi_a^2
-        chi_A_Sq[i] = chi_0 * chi_0 / momentum_Sq
-                      * (1.13 + 3.76 * ALPHA * ALPHA * Zi_[i] * Zi_[i] / beta_Sq);
-    }
-
     // Calculate Chi_c^2
     chiCSq_ = ((4. * PI * NA * ALPHA * ALPHA * HBAR * HBAR * SPEED * SPEED)
                * (grammage) / beta_p_Sq)
@@ -41,15 +28,23 @@ double Moliere::GetPrefactor(double ei, double grammage) {
     // Calculate B
 
     for (int i = 0; i < numComp_; i++) {
+        // Calculate Chi_a^2 (screening angle^2 in rad^2), Chi_0 * p is
+        // calculated in the constructor
+        double chi_A_Sq = chi_0_[i] * chi_0_[i] / momentum_Sq
+                      * (1.13 + 3.76 * ALPHA * ALPHA * Zi_[i] * Zi_[i] / beta_Sq);
+
         // calculate B-ln(B) = ln(chi_c^2/chi_a^2)+1-2*EULER_MASCHERONI via
         // Newton-Raphson method
+        double log_chi_ratio = std::log(chiCSq_ / chi_A_Sq);
         double xn = 15.;
 
         for (int n = 0; n < 6; n++) {
             if (xn < 0)
                 return 0; // xn would become nan for further iterations
+            // log(xn) of the start value xn = 15 is calculated in the constructor
+            double log_xn = (n == 0) ? log_xn_start_ : std::log(xn);
             xn = xn
-                 * ((1. - std::log(xn) - std::log(chiCSq_ / chi_A_Sq[i]) - 1.
+                 * ((1. - log_xn - log_chi_ratio - 1.
                      + 2. * EULER_MASCHERONI)
                     / (1. - xn));
         }
@@ -134,6 +129,7 @@ Moliere::Moliere(const ParticleDef& particle_def, Medium const& medium)
     , max_weight_index_(0)
     , chiCSq_(0.0)
     , B_(numComp_)
+    , chi_0_(numComp_)
 {
     std::vector<double> Ai(numComp_,
         0); // atomic number of different components
@@ -179,6 +175,14 @@ Moliere::Moliere(const ParticleDef& particle_def, Medium const& medium)
         if (weight[i + 1] > weight[i])
             max_weight_index_ = i + 1;
     }
+    // Chi_0 * p of the components for GetPrefactor
+    for (int i = 0; i < numComp_; i++)
+        chi_0_[i] = ME * ALPHA * std::pow(Zi_[i] * 128. / (9. * PI * PI), 1. / 3.);
+
+    // log of the start value of the Newton-Raphson iteration in GetPrefactor
+    // (volatile: evaluated by std::log at run time, as in the iteration)
+    volatile double xn_start = 15.;
+    log_xn_start_ = std::log(xn_start);
 }
 
 //----------------------------------------------------------------------------//

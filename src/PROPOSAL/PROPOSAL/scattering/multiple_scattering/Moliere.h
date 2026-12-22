@@ -58,6 +58,8 @@ namespace multiple_scattering {
         // scattering parameters
         double chiCSq_; // characteristic angle² in rad²
         std::vector<double> B_;
+        std::vector<double> chi_0_; // Chi_0 * p of the components
+        double log_xn_start_;       // std::log(15.), start of B iteration
 
         double f(double theta);
         double F(double theta);

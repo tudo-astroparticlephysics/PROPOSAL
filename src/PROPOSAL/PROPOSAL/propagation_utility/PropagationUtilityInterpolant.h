@@ -47,6 +47,9 @@ class UtilityInterpolant : public UtilityIntegral {
     double lower_lim;
     interpolant_ptr interpolant_;
     bool reverse_;
+    // interpolant_->evaluate(lower_lim), set in BuildTables together with
+    // interpolant_ and read-only afterwards
+    double integral_lower_lim_;
 
     // maybe interpolate function to integral will give a performance boost.
     // in general this function should be underfrequently called

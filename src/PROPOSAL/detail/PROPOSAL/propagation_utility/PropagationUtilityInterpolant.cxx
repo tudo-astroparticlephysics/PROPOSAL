@@ -58,6 +58,7 @@ void UtilityInterpolant::BuildTables(const std::string prefix, size_t nodes,
 
     interpolant_ = std::make_shared<interpolant_t>(
             std::move(def), gen_path(), gen_name(prefix));
+    integral_lower_lim_ = interpolant_->evaluate(lower_lim);
 }
 
 
@@ -71,7 +72,9 @@ double UtilityInterpolant::Calculate(double energy_initial, double energy_final)
             * (energy_final - energy_initial);
 
     auto integral_upper_limit = interpolant_->evaluate(energy_initial);
-    auto integral_lower_limit = interpolant_->evaluate(energy_final);
+    auto integral_lower_limit = (energy_final == lower_lim)
+        ? integral_lower_lim_
+        : interpolant_->evaluate(energy_final);
 
     if (reverse_)
         return integral_lower_limit - integral_upper_limit;
@@ -83,7 +86,19 @@ double UtilityInterpolant::GetUpperLimit(double upper_limit, double rnd)
 {
     assert(rnd >= 0);
 
-    auto max_rnd = Calculate(upper_limit, lower_lim);
+    // same as Calculate(upper_limit, lower_lim), keeping the interpolant
+    // values at upper_limit and lower_lim for reuse below
+    auto integrated_to_upper = interpolant_->evaluate(upper_limit);
+    auto integrated_to_lower = integral_lower_lim_;
+    double max_rnd;
+    if (upper_limit - lower_lim < upper_limit * IPREC)
+        max_rnd = FunctionToIntegral((upper_limit + upper_limit) / 2)
+            * (lower_lim - upper_limit);
+    else if (reverse_)
+        max_rnd = integrated_to_lower - integrated_to_upper;
+    else
+        max_rnd = integrated_to_upper - integrated_to_lower;
+
     if (rnd > max_rnd)
         throw std::logic_error("Unable to calculate GetUpperLimit since result"
                                "is below lower_lim. rnd was " + std::to_string(rnd)
@@ -95,16 +110,24 @@ double UtilityInterpolant::GetUpperLimit(double upper_limit, double rnd)
     if (reverse_)
         rnd = -rnd;
 
-    auto integrated_to_upper = interpolant_->evaluate(upper_limit);
     auto initial_guess = cubic_splines::ParameterGuess<double>();
 
     // find initial parameters for newton raphson method by using bisection
-    auto f = [this, &integrated_to_upper, &rnd](double val) {
-        return interpolant_->evaluate(val) - (integrated_to_upper - rnd);
+    // one capture besides this: small enough for std::function's local buffer
+    struct {
+        double integrated_to_upper;
+        double rnd;
+    } par { integrated_to_upper, rnd };
+    auto f = [this, &par](double val) {
+        return interpolant_->evaluate(val) - (par.integrated_to_upper - par.rnd);
     };
     auto bisec_tolerance = (upper_limit - lower_lim) * 1e-2;
+    // f(lower_lim) and f(upper_limit) from the values above
     std::tie(initial_guess.lower, initial_guess.upper) =
-            Bisection(f, lower_lim, upper_limit, bisec_tolerance, 100);
+            Bisection(f, lower_lim, upper_limit,
+                      integrated_to_lower - (integrated_to_upper - rnd),
+                      integrated_to_upper - (integrated_to_upper - rnd),
+                      bisec_tolerance, 100);
 
     // if we are close to the upper limit, start newton raphson method there
     if (initial_guess.upper == upper_limit) {
