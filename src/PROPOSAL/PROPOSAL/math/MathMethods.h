@@ -98,6 +98,10 @@ template <typename T> int sgn(T val) {
 std::pair<double, double> Bisection(std::function<double(double)> f, double x1, double x2,
                  double xacc, double MAX_ITER);
 
+/// Bisection with known function values f_x1 = f(x1) and f_x2 = f(x2).
+std::pair<double, double> Bisection(std::function<double(double)> const& f, double x1,
+                 double x2, double f_x1, double f_x2, double xacc, double MAX_ITER);
+
 struct SplineCoefficients{
     SplineCoefficients()
         : _a(0)
