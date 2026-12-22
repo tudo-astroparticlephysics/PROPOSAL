@@ -61,6 +61,8 @@ namespace multiple_scattering {
 
         double f(double theta);
         double F(double theta);
+        // f(theta) and F(theta) in one pass (same arithmetic as f and F)
+        void fF(double theta, double& f_val, double& F_val);
         double GetRandom(double pre_factor, double rnd);
         double GetPrefactor(double ei, double grammage);
 
@@ -70,6 +72,9 @@ namespace multiple_scattering {
 
         virtual double F1M(double x);
         virtual double F2M(double x);
+
+        // f1M, f2M, F1M and F2M at the same x
+        virtual void fFM(double x, double& f1, double& f2, double& F1, double& F2);
 
     public:
         // constructor
@@ -97,11 +102,17 @@ namespace multiple_scattering {
         interpolant_ptr F1M_interpolant_;
         interpolant_ptr F2M_interpolant_;
 
+        // the four tables share one axis: evaluate them together
+        struct JointSplines;
+        std::shared_ptr<const JointSplines> joint_;
+
         double F1M(double x) override;
         double F2M(double x) override;
 
         double f1M(double x) override;
         double f2M(double x) override;
+
+        void fFM(double x, double& f1, double& f2, double& F1, double& F2) override;
 
     public:
         MoliereInterpol(const ParticleDef&, Medium const&);
